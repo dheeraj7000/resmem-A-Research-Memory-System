@@ -1,0 +1,2 @@
+[console_scripts]
+resmem = resmem.cli:app
