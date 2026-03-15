@@ -10,6 +10,7 @@ A CLI tool that ingests research papers (PDFs), decomposes them into atomic know
 - **Knowledge Graph** - Build a NetworkX graph linking related concepts with typed edges (supports, evaluates, extends, contradicts)
 - **Semantic Search** - Query your research memory with natural language using vector similarity + graph expansion
 - **Full-Text Index** - SQLite FTS5-backed page index with structural and domain tags
+- **LLM-Powered Decomposition (Optional)** - Use NVIDIA NIM API for higher-quality unit extraction with LLM reasoning
 
 ## Prerequisites
 
@@ -40,6 +41,12 @@ pip install -e ".[dev]"
 
 # Or install normally
 pip install .
+
+# With optional NVIDIA NIM LLM support
+pip install -e ".[llm]"
+
+# Both dev and LLM extras
+pip install -e ".[dev,llm]"
 ```
 
 This installs the `resmem` CLI and all dependencies:
@@ -76,11 +83,14 @@ resmem ingest-dir path/to/papers/
 ### Decompose papers into atomic units
 
 ```bash
-# Decompose a specific paper
+# Decompose a specific paper (heuristic mode)
 resmem decompose --paper-id <PAPER_ID>
 
 # Decompose all ingested papers
 resmem decompose --all
+
+# Use NVIDIA NIM LLM for higher-quality extraction
+resmem decompose --all --llm
 ```
 
 ### Canonicalize atomic units
@@ -113,6 +123,10 @@ resmem pipeline path/to/paper.pdf
 
 # Directory of papers
 resmem pipeline-dir path/to/papers/
+
+# With LLM-powered decomposition
+resmem pipeline path/to/paper.pdf --llm
+resmem pipeline-dir path/to/papers/ --llm
 ```
 
 ### Query your research memory
@@ -148,6 +162,50 @@ resmem neighbors <NODE_ID>
 resmem neighbors <NODE_ID> --depth 2
 ```
 
+## NVIDIA NIM LLM Setup (Optional)
+
+The default decomposition uses rule-based heuristics. For higher-quality extraction, you can use NVIDIA NIM's LLM API.
+
+### 1. Get an API key
+
+Sign up at [https://build.nvidia.com](https://build.nvidia.com) and generate an API key.
+
+### 2. Install the LLM extra
+
+```bash
+pip install -e ".[llm]"
+```
+
+### 3. Set your API key
+
+```bash
+export RESMEM_NIM_API_KEY="nvapi-your-key-here"
+```
+
+### 4. Use the `--llm` flag
+
+```bash
+resmem decompose --all --llm
+resmem pipeline path/to/paper.pdf --llm
+resmem pipeline-dir path/to/papers/ --llm
+```
+
+### Changing the model
+
+You can use any model available on NVIDIA NIM:
+
+```bash
+export RESMEM_NIM_MODEL="meta/llama-3.1-405b-instruct"
+```
+
+### Using a self-hosted NIM endpoint
+
+If running NIM locally or on your own infrastructure:
+
+```bash
+export RESMEM_NIM_BASE_URL="http://localhost:8000/v1"
+```
+
 ## Configuration
 
 All settings can be overridden via environment variables with the `RESMEM_` prefix:
@@ -163,6 +221,11 @@ All settings can be overridden via environment variables with the `RESMEM_` pref
 | Review threshold | `0.75` | `RESMEM_REVIEW_THRESHOLD` |
 | Retrieval top-k | `20` | `RESMEM_RETRIEVAL_TOP_K` |
 | Graph expansion depth | `2` | `RESMEM_GRAPH_EXPANSION_DEPTH` |
+| NIM API key | *(required for `--llm`)* | `RESMEM_NIM_API_KEY` |
+| NIM base URL | `https://integrate.api.nvidia.com/v1` | `RESMEM_NIM_BASE_URL` |
+| NIM model | `meta/llama-3.1-70b-instruct` | `RESMEM_NIM_MODEL` |
+| NIM temperature | `0.3` | `RESMEM_NIM_TEMPERATURE` |
+| NIM max tokens | `2048` | `RESMEM_NIM_MAX_TOKENS` |
 
 ## Project Structure
 
@@ -180,7 +243,8 @@ resmem/
 │   ├── section_segmenter.py# Section boundary detection
 │   └── citation_parser.py  # Citation extraction
 ├── decomposition/
-│   └── decomposer.py       # Heuristic-based unit extraction
+│   ├── decomposer.py       # Heuristic-based unit extraction
+│   └── llm_decomposer.py   # NVIDIA NIM LLM-powered extraction
 ├── canonicalization/
 │   ├── embedder.py         # Sentence-transformer embeddings
 │   ├── candidate_retriever.py # FAISS nearest-neighbor lookup
@@ -192,6 +256,8 @@ resmem/
 │   └── page_index.py       # FTS5 page index manager
 ├── retrieval/
 │   └── pipeline.py         # Query pipeline (vector + graph + FTS)
+├── llm/
+│   └── nim_client.py       # NVIDIA NIM API client (OpenAI-compatible)
 └── storage/
     └── database.py         # SQLite database manager
 ```

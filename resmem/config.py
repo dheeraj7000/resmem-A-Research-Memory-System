@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 20
     graph_expansion_depth: int = 2
 
+    # NVIDIA NIM LLM (optional)
+    nim_api_key: str = ""
+    nim_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nim_model: str = "meta/llama-3.1-70b-instruct"
+    nim_temperature: float = 0.3
+    nim_max_tokens: int = 2048
+
     model_config = {"env_prefix": "RESMEM_"}
 
     def ensure_dirs(self) -> None:

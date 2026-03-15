@@ -102,6 +102,7 @@ def ingest_dir(directory: str = typer.Argument(..., help="Directory containing P
 def decompose_cmd(
     paper_id: str = typer.Option(None, help="Specific paper ID to decompose"),
     all_papers: bool = typer.Option(False, "--all", help="Decompose all papers"),
+    llm: bool = typer.Option(False, "--llm", help="Use NVIDIA NIM LLM for decomposition"),
 ):
     """Extract atomic units from ingested papers."""
     db = _get_db()
@@ -115,6 +116,13 @@ def decompose_cmd(
     else:
         console.print("[yellow]Specify --paper-id or --all[/yellow]")
         raise typer.Exit(1)
+
+    if llm:
+        from resmem.decomposition.llm_decomposer import decompose_with_llm
+        decompose_fn = decompose_with_llm
+        console.print("[cyan]Using NVIDIA NIM LLM for decomposition.[/cyan]")
+    else:
+        decompose_fn = decompose
 
     from resmem.models.paper import Paper, Section
 
@@ -145,7 +153,7 @@ def decompose_cmd(
             ],
         )
 
-        units = decompose(paper)
+        units = decompose_fn(paper)
         for unit in units:
             db.save_unit(unit)
 
@@ -349,6 +357,7 @@ def query_cmd(
 def pipeline(
     pdf_path: str = typer.Argument(..., help="Path to PDF file"),
     auto: bool = typer.Option(True, help="Auto-resolve canonicalization (no review)"),
+    llm: bool = typer.Option(False, "--llm", help="Use NVIDIA NIM LLM for decomposition"),
 ):
     """Full pipeline: ingest -> decompose -> canonicalize a single PDF."""
     path = Path(pdf_path)
@@ -359,6 +368,13 @@ def pipeline(
     db, retriever, graph, page_index, canonicalizer, _ = _get_full_stack()
     canonicalizer.load_index()
 
+    if llm:
+        from resmem.decomposition.llm_decomposer import decompose_with_llm
+        decompose_fn = decompose_with_llm
+        console.print("[cyan]Using NVIDIA NIM LLM for decomposition.[/cyan]")
+    else:
+        decompose_fn = decompose
+
     # Ingest
     console.print(f"[bold]Ingesting:[/bold] {path.name}")
     paper = extract_pdf(str(path))
@@ -368,7 +384,7 @@ def pipeline(
     console.print(f"  Title: {paper.title} | Sections: {len(paper.sections)}")
 
     # Decompose
-    units = decompose(paper)
+    units = decompose_fn(paper)
     for unit in units:
         db.save_unit(unit)
     console.print(f"  Units extracted: {len(units)}")
@@ -462,6 +478,7 @@ def pipeline(
 def pipeline_dir(
     directory: str = typer.Argument(..., help="Directory containing PDFs"),
     auto: bool = typer.Option(True, help="Auto-resolve canonicalization"),
+    llm: bool = typer.Option(False, "--llm", help="Use NVIDIA NIM LLM for decomposition"),
 ):
     """Full pipeline for all PDFs in a directory."""
     dir_path = Path(directory)
@@ -475,7 +492,7 @@ def pipeline_dir(
     for i, pdf in enumerate(pdfs, 1):
         console.print(f"[bold]--- [{i}/{len(pdfs)}] ---[/bold]")
         try:
-            pipeline(str(pdf), auto=auto)
+            pipeline(str(pdf), auto=auto, llm=llm)
         except Exception as e:
             console.print(f"[red]Error processing {pdf.name}: {e}[/red]")
         console.print()
